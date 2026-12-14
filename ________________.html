@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>"Не" с глаголами</title>
+    <style>
+        body { font-family: Arial; padding: 20px; background: #f0f2f5; }
+        .container { max-width: 1000px; margin: 0 auto; background: white; padding: 20px; border-radius: 10px; }
+        h1 { text-align: center; color: #333; margin-bottom: 20px; }
+        .game-area { display: flex; gap: 20px; margin: 20px 0; }
+        .categories, .elements { flex: 1; padding: 15px; background: #f8f9fa; border-radius: 5px; }
+        .category { background: white; padding: 15px; margin: 10px 0; border: 2px solid #4CAF50; border-radius: 5px; min-height: 100px; }
+        .element { background: #2196F3; color: white; padding: 10px 15px; margin: 5px; border-radius: 15px; cursor: move; display: inline-block; }
+        .element-correct { background: #4CAF50; }
+        .element-incorrect { background: #f44336; }
+        button { padding: 10px 20px; margin: 5px; border: none; border-radius: 5px; cursor: pointer; }
+        .btn-check { background: #4CAF50; color: white; }
+        .btn-reset { background: #2196F3; color: white; }
+        #results { margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 5px; text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>"Не" с глаголами</h1>
+        <div class="game-area">
+            <div class="categories" id="categoriesContainer"></div>
+            <div class="elements" id="elementsContainer"></div>
+        </div>
+        <div style="text-align: center;">
+            <button class="btn-check" onclick="checkAnswers()">Проверить</button>
+            <button class="btn-reset" onclick="resetGame()">Заново</button>
+        </div>
+        <div id="results"></div>
+    </div>
+
+    <script>
+        const correctAnswers = {"1":2,"2":2,"3":1,"4":1,"5":2};
+        const categories = [{"id":1,"name":"Не слитно","elements":[{"id":3,"name":"не_навидеть"},{"id":4,"name":"не_годовать"}]},{"id":2,"name":"Не раздельно","elements":[{"id":1,"name":"не_буду"},{"id":2,"name":"не_хотеть"},{"id":5,"name":"не_говорить"}]}];
+        const elements = [{"id":1,"name":"не_буду"},{"id":2,"name":"не_хотеть"},{"id":3,"name":"не_навидеть"},{"id":4,"name":"не_годовать"},{"id":5,"name":"не_говорить"}];
+        let userAnswers = {};
+
+        // Функция для перемешивания массива
+        function shuffleArray(array) {
+            const newArray = [...array];
+            for (let i = newArray.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+            }
+            return newArray;
+        }
+
+        function renderGame() {
+            document.getElementById('categoriesContainer').innerHTML = categories.map(cat => 
+                '<div class="category" data-category-id="' + cat.id + '" ondrop="dropElement(event)" ondragover="allowDrop(event)">' +
+                '<h3>' + cat.name + '</h3>' +
+                '<div class="category-elements" id="cat-' + cat.id + '"></div>' +
+                '</div>'
+            ).join('');
+
+            // Перемешиваем элементы перед отрисовкой
+            const shuffledElements = shuffleArray(elements);
+            
+            document.getElementById('elementsContainer').innerHTML = shuffledElements.map(el => 
+                '<div class="element" draggable="true" data-element-id="' + el.id + '">' + el.name + '</div>'
+            ).join('');
+
+            // Добавляем обработчики drag and drop для элементов
+            document.querySelectorAll('.element').forEach(element => {
+                element.addEventListener('dragstart', dragElement);
+            });
+        }
+
+        function allowDrop(ev) { 
+            ev.preventDefault(); 
+        }
+        
+        function dragElement(ev) {
+            const elementId = parseInt(ev.target.getAttribute('data-element-id'));
+            ev.dataTransfer.setData("text", elementId.toString());
+        }
+        
+        function dropElement(ev) {
+            ev.preventDefault();
+            const elementId = parseInt(ev.dataTransfer.getData("text"));
+            const category = ev.target.closest('.category');
+            
+            if (!category) return;
+            
+            const categoryId = parseInt(category.getAttribute('data-category-id'));
+            userAnswers[elementId] = categoryId;
+            
+            const element = document.querySelector('[data-element-id="' + elementId + '"]');
+            const categoryElements = category.querySelector('.category-elements');
+            
+            if (element && categoryElements) {
+                categoryElements.appendChild(element);
+            }
+        }
+
+        function checkAnswers() {
+            let correct = 0;
+            let totalChecked = 0;
+            
+            // Проверяем все элементы
+            elements.forEach(el => {
+                const userAnswer = userAnswers[el.id];
+                const correctAnswer = correctAnswers[el.id];
+                
+                // Если элемент не распределен, пропускаем его
+                if (userAnswer === undefined) {
+                    return;
+                }
+                
+                totalChecked++;
+                const isCorrect = userAnswer === correctAnswer;
+                if (isCorrect) correct++;
+                
+                const element = document.querySelector('[data-element-id="' + el.id + '"]');
+                if (element) {
+                    element.className = isCorrect ? 'element element-correct' : 'element element-incorrect';
+                }
+            });
+            
+            // Проверяем, все ли элементы распределены
+            if (totalChecked < elements.length) {
+                const remaining = elements.length - totalChecked;
+                alert('Распределены не все элементы! Осталось: ' + remaining);
+                return;
+            }
+            
+            const percentage = Math.round((correct / elements.length) * 100);
+            let message = percentage >= 80 ? 'Отлично!' : percentage >= 60 ? 'Хорошо!' : 'Попробуйте еще раз!';
+            document.getElementById('results').innerHTML = '<h3>Результат: ' + correct + ' из ' + elements.length + ' (' + percentage + '%)</h3><p>' + message + '</p>';
+        }
+
+        function resetGame() {
+            userAnswers = {};
+            renderGame();
+            document.getElementById('results').innerHTML = '';
+        }
+
+        renderGame();
+    </script>
+</body>
+</html>
